@@ -1,511 +1,561 @@
-# Yakuza: Dead Souls — port para PC (ps3recomp, LLE)
+# Yakuza: Dead Souls - PC Port (ps3recomp, LLE)
 
-Port de **Yakuza: Dead Souls (BLUS30826 v01.00, só a versão dos EUA)** para Linux e Windows, sobre o motor
-ps3recomp (herdado do port do Kenzan: os nomes `KenzanRecomp`, `kenzan` e `KZ_*` vêm daí). Responda sempre em
-**português**.
+**Yakuza: Dead Souls (BLUS30826 v01.00, US version only)** is being ported to Linux and Windows using the ps3recomp engine.
+This engine is inherited from the Kenzan port, so names such as `KenzanRecomp`, `kenzan`, and `KZ_*` are retained.
+Always respond in **English**.
 
-## Regras do dono do projeto
+## Project Owner Rules
 
-- **Commit e push só quando ele pedir.** Identidade dos commits:
-  `-c user.email=185492043+IvanBarbosaFilho@users.noreply.github.com -c user.name=Ivan`, com o trailer
-  `Co-Authored-By: Claude <noreply@anthropic.com>`. Não commite direto na branch padrão sem ele pedir.
-- **Código derivado do jogo NUNCA entra no git**: lift PPU/SPU, EBOOT, shaders traduzidos, arquivos do jogo.
-  Fica fora do repositório (veja "Dados privados"). Não reproduza código do jogo nas respostas.
-- Não peça para ele jogar só para medir desempenho. Meça quando ele mesmo se oferecer, ou offline.
-- Meça antes de prometer ganho de desempenho.
-- Não abra janelas e não envie teclas enquanto ele estiver usando o PC. Pergunte antes.
-- Não mate nem pause processos dele. Não apague dados dele (saves, settings) sem perguntar.
-- Troca de binários: copie para `.new` e depois renomeie por cima (nunca deixe um arquivo pela metade).
-- Faça backup de um arquivo antes de uma edição grande.
+- **Only commit and push when the owner requests it.** Commit identity:
+  `-c user.email=341064398+dodookmung@users.noreply.github.com -c user.name=dodookmung`
+  and trailer `Co-Authored-By: Claude <noreply@anthropic.com>`.
+  Do not commit directly to the default branch without a request.
+- **Never put code derived from the game in Git:** PPU/SPU lifts, EBOOT, translated shaders, and game files.
+  Keep it outside the repository (see "Private Data"). Do not reproduce game code in responses.
+- Do not ask the owner to play the game solely to measure performance.
+  Measure only when the owner offers to do so or when it can be done offline.
+- Measure before promising a performance improvement.
+- Do not open windows or send keystrokes while the owner is using the PC. Ask first.
+- Do not terminate or pause the owner's processes. Do not delete saves or settings without asking.
+- When replacing binaries, copy the new file to `.new` and rename it into place.
+  Never leave a partially written target file.
+- Back up a file before a large edit.
 
-## Estrutura
+## Structure
 
-| Caminho | O quê |
+| Path | Purpose |
 |---|---|
-| `engine/` | o motor ps3recomp (runtime PPU/SPU, RSX→Vulkan, libs do sistema) |
-| `port/` | o executável do engine (`main.cpp`, `CMakeLists.txt`, `deadsouls.manifest`) |
-| `launcher/` | launcher em Rust (instala da ISO, settings, PLAY, verificação de atualização no GitHub) |
-| `packaging/linux/build_appimage.sh` | gera `DeadSouls-x86_64.AppImage` |
-| `packaging/windows/build_windows.sh` | gera `DeadSouls-Windows/` (cross-build **a partir do Linux**: clang-cl + xwin) |
-| `tools/build_module.py` | compila o lift no módulo do jogo (`KenzanGame_60.dll` / `libInfamous2Game_60.so`) |
-| `tools/make_shader_seed.py` | gera o seed de shaders a partir de um cache que já jogou o jogo |
-| `run.sh` | o lançador de desenvolvimento no Linux; **é a fonte das configurações padrão** (`KZ_PRINT_ENV=1` → `defaults.env` do pacote) |
+| `engine/` | ps3recomp engine (PPU/SPU runtime, RSX→Vulkan, system libraries) |
+| `port/` | Engine executable (`main.cpp`, `CMakeLists.txt`, `deadsouls.manifest`) |
+| `launcher/` | Rust launcher (installs from ISO, settings, PLAY, GitHub update check) |
+| `packaging/linux/build_appimage.sh` | Creates `DeadSouls-x86_64.AppImage` |
+| `packaging/windows/build_windows.sh` | Creates `DeadSouls-Windows/` (cross-build **from Linux**: clang-cl + xwin) |
+| `tools/build_module.py` | Compiles the lift into the game module (`KenzanGame_60.dll` / `libInfamous2Game_60.so`) |
+| `tools/make_shader_seed.py` | Generates a shader seed from a cache produced by playing the game |
+| `run.sh` | Linux development launcher; **source of the default configuration** (`KZ_PRINT_ENV=1` → package `defaults.env`) |
 
-No Linux, `game/`, `work/` e `port/{lle,lle_spu,out,recompiled,spu}` são links para um SSD fora do repo.
+On Linux, `game/`, `work/`, and `port/{lle,lle_spu,out,recompiled,spu}` are links to an SSD outside the repository.
 
-## Dados privados (fora do git)
+## Private Data (Outside Git)
 
-O pacote `DeadSouls-private.7z`, entregue à parte, tem:
+The separately delivered `DeadSouls-private.7z` package contains:
 
-- `lift/lle`, `lift/lle_spu`, `lift/out`, `lift/recompiled60`, `lift/spu`: o lift do jogo, que é a entrada
-  do `tools/build_module.py`. No Linux, `work/port60/` é uma pasta de links: `recompiled` → `lift/recompiled60`,
-  `lle`/`lle_spu`/`out`/`spu` → `lift/…`, e o resto (`CMakeLists.txt`, `main.cpp`, `stubs.cpp`,
+- `lift/lle`, `lift/lle_spu`, `lift/out`, `lift/recompiled60`, `lift/spu`: the game lift used as input by
+  `tools/build_module.py`. On Linux, `work/port60/` is a link directory: `recompiled` → `lift/recompiled60`,
+  `lle`/`lle_spu`/`out`/`spu` → `lift/…`, and the rest (`CMakeLists.txt`, `main.cpp`, `stubs.cpp`,
   `kenzan_game.cpp`, `config.toml`, `run.sh`, `sha1_portable.h`) → `port/`.
-- `work/EBOOT_60.elf`: o EBOOT com o patch de 60 fps.
-- `lift/recompiled30` e `work/EBOOT.elf`: o modo de 30 fps (o jogo como saiu). `work/port30/` é igual ao
-  `port60/`, com `recompiled` → `lift/recompiled30`. O `recompiled30` é o `recompiled60` (com todas as edições à
-  mão) com as 98 funções que o patch de 60 muda trocadas pela versão original, feito por `tools/ds_lift_mode.py`
-  (2026-12-05). Ao editar o `recompiled60` à mão, refaça o 30: os lifts crus estão em `lift/ds30/raw60` e
-  `raw30` (`lift/ds30/lift_raw.sh`, mais `tools/fix_r1_return.py` em cada um), e
+- `work/EBOOT_60.elf`: EBOOT patched for 60 FPS.
+- `lift/recompiled30` and `work/EBOOT.elf`: the original 30 FPS mode. `work/port30/` has the same layout as
+  `port60/`, with `recompiled` → `lift/recompiled30`. `recompiled30` is `recompiled60`, with all manual edits,
+  in which the 98 functions changed by the 60 FPS patch are replaced with their original versions.
+  It is generated by `tools/ds_lift_mode.py` (2026-12-05). After manually editing `recompiled60`, regenerate
+  the 30 FPS version. The raw lifts are in `lift/ds30/raw60` and `raw30`
+  (`lift/ds30/lift_raw.sh`, plus `tools/fix_r1_return.py` applied to each).
+  Run:
   `python3 -I tools/ds_lift_mode.py lift/ds30/raw60 lift/ds30/raw30 lift/recompiled60 lift/recompiled30.new`.
-  A ferramenta avisa (MANUAL) se uma edição à mão cair numa função que o patch de 60 muda.
-- `work/nchain_shapes.txt`: os formatos de job de SPU verificados.
-- `work/shader_seed/`: 5803 shaders SPIR-V e 27997 receitas de pipeline (seed id `ds-20261204-1`). É o seed do
-  Linux (`ds-20261203-1`, 4375 shaders e 16377 receitas, backup em `shader_seed.bak-20261203`) mais o cache de uma
-  jogada no Windows até o chefe final. Os shaders gravados antes de 2026-12-03 23:31 (glslang 15) ficaram de fora.
-  Teste sem janela: 27997 de 27997 receitas compilaram, 0 falhas, em 96 s com 8 threads.
+  The tool warns with `(MANUAL)` if a manual edit touches a function changed by the 60 FPS patch.
+- `work/nchain_shapes.txt`: verified SPU job formats.
+- `work/shader_seed/`: 5803 SPIR-V shaders and 27997 pipeline recipes (seed ID `ds-20261204-1`).
+  It combines the Linux seed (`ds-20261203-1`, 4375 shaders and 16377 recipes, backup at
+  `shader_seed.bak-20261203`) with cache recorded during a Windows playthrough up to the final boss.
+  Shaders recorded before 2026-12-03 23:31 (glslang 15) were excluded.
+  Headless test: all 27997 of 27997 recipes compiled, 0 failures, in 96 seconds with 8 threads.
 
-No Windows, recrie `work/port60` com junctions (`mklink /J`) ou cópias, seguindo o mesmo layout.
+On Windows, recreate `work/port60` with junctions (`mklink /J`) or copies, using the same layout.
 
-## Compilar no Windows (nativo)
+## Building on Windows (Native)
 
-Script nativo: `packaging/windows/build_windows.ps1 [toolchain] [engine] [launcher] [modules] [package]`
-(sem Visual Studio: LLVM + CRT/SDK do MSVC via xwin em `work\win`; `DS_BUILD`/`DS_OUT` mandam o build para
-outro disco). Pegadinhas já resolvidas nele:
+Native script:
+`packaging/windows/build_windows.ps1 [toolchain] [engine] [launcher] [modules] [package]`
 
-- xwin no Windows: layout `--use-winsysroot-style` (o padrão cria symlinks, que pedem privilégio) e as pastas
-  de lib renomeadas de `x86_64` para `x64` (o que `/winsysroot` procura);
-- o xwin não traz a CRT de debug: o toolchain (`toolchain-clangcl-native.cmake`) testa o compilador em Release;
-- launcher: `RUSTFLAGS` quebra no espaço de "Windows Kits" (junctions em `work\win\xwin\libs`) e não chega aos
-  build scripts com `--target` (a variável `LIB` chega);
-- `defaults.env`: o `run.sh` só desliga o park watch se `work/parkwatch_off` existir.
+Without Visual Studio, it uses LLVM plus the MSVC CRT/SDK supplied by xwin in `work\win`.
+`DS_BUILD`/`DS_OUT` redirect the build to another disk.
 
-`build_windows.sh` continua sendo a referência dos parâmetros:
+Resolved pitfalls:
+
+- Windows xwin: use the `--use-winsysroot-style` layout (the default creates symlinks that require privileges),
+  and rename library folders from `x86_64` to `x64`, which `/winsysroot` expects.
+- xwin does not provide the debug CRT: `toolchain-clangcl-native.cmake` tests the compiler in Release mode.
+- Launcher: `RUSTFLAGS` breaks on the space in "Windows Kits" (junctions in `work\win\xwin\libs`) and is not
+  propagated to build scripts with `--target` (the `LIB` variable is propagated).
+- `defaults.env`: `run.sh` disables park watch only if `work/parkwatch_off` exists.
+
+`build_windows.sh` remains the parameter reference:
 
 - **Engine:**
-  `cmake -S port -B <build> -G Ninja` com clang-cl, `-DCMAKE_BUILD_TYPE=Release`,
-  `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`, `-DPS3RECOMP_DIR=<repo>/engine`, `-DPS3RECOMP_RSX_VULKAN=ON`,
-  `-DPS3RECOMP_BUILD_TESTS=OFF`, `-DPS3RECOMP_RL_ACHIEVEMENTS=OFF`, `-DPS3RECOMP_VULKAN_INCLUDE_DIR=<Vulkan SDK>/Include`,
-  SDL2 2.32.10 (VC), glslang compilado com /MT (`-Dglslang_DIR`), `-DPS3RECOMP_REQUIRE_GUEST_PROGRAMS=ON`,
-  e depois `ninja KenzanRecomp`.
-- **Módulo:**
-  `python tools/build_module.py --port work/port60 --engine engine --out <dir> --dll-dir <dir> --llvm <pasta do LLVM com bin/clang-cl e bin/lld-link> --host windows --jobs N`.
-- **Launcher:** `cargo build --release` em `launcher/` (target msvc, `+crt-static`).
-- **Pacote:** a seção `package` do script.
-  - `defaults.env` vem do `run.sh` (precisa de bash: Git Bash serve), filtrado por
-    `^(PS3|DS_|KZ_|GCM_|RSX_|PXN_|SPU_|ENG_)`, sem valores que sejam caminhos e sem
+  `cmake -S port -B <build> -G Ninja` with clang-cl,
+  `-DCMAKE_BUILD_TYPE=Release`,
+  `-DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded`,
+  `-DPS3RECOMP_DIR=<repo>/engine`,
+  `-DPS3RECOMP_RSX_VULKAN=ON`,
+  `-DPS3RECOMP_BUILD_TESTS=OFF`,
+  `-DPS3RECOMP_RL_ACHIEVEMENTS=OFF`,
+  `-DPS3RECOMP_VULKAN_INCLUDE_DIR=<Vulkan SDK>/Include`,
+  SDL2 2.32.10 (VC), glslang compiled with /MT (`-Dglslang_DIR`),
+  `-DPS3RECOMP_REQUIRE_GUEST_PROGRAMS=ON`,
+  then `ninja KenzanRecomp`.
+- **Module:**
+  `python tools/build_module.py --port work/port60 --engine engine --out <dir> --dll-dir <dir> --llvm <LLVM directory containing bin/clang-cl and bin/lld-link> --host windows --jobs N`
+- **Launcher:** `cargo build --release` in `launcher/` (msvc target, `+crt-static`).
+- **Package:** the `package` section of the script.
+  - `defaults.env` comes from `run.sh` (Bash required; Git Bash works), filtered by
+    `^(PS3|DS_|KZ_|GCM_|RSX_|PXN_|SPU_|ENG_)`, excluding path-valued entries and
     `KZ_PRINT_ENV|PS3_FTRACE|PS3_JOBREC`.
-  - O manifest em `port/deadsouls.manifest` (code page UTF-8) é obrigatório: sem ele, caminho com acento
-    quebra o carregamento do módulo (erro 126).
+  - `port/deadsouls.manifest` is mandatory with UTF-8 code page. Without it, paths containing accents
+    fail module loading (error 126).
 
-O módulo, na build Windows, só enxerga o que o engine exporta: `PS3_MODULE_IMPORTS` / `PS3_MODULE_LIBC` /
-`PS3_MODULE_VARS` em `engine/include/ps3emu/ps3_module.h` (variáveis: `ps3_module_vars.h` + `PS3_MV_DEF`). Um
-símbolo indefinido no link do módulo quase sempre é uma entrada faltando ali.
+In a Windows build, the module can only see symbols exported by the engine:
+`PS3_MODULE_IMPORTS` / `PS3_MODULE_LIBC` / `PS3_MODULE_VARS` in
+`engine/include/ps3emu/ps3_module.h` (variables: `ps3_module_vars.h` + `PS3_MV_DEF`).
+An unresolved module-link symbol usually means a missing entry there.
 
-## Sincronizar Linux e Windows
+## Synchronizing Linux and Windows
 
-O git é a ponte. Antes de trabalhar, `git pull`; ao terminar uma etapa, commit e push (quando o dono pedir).
-O trabalho de 2026-12-03/04 no Windows foi feito num zip, sem git, e importado à mão no Linux (commit
-`f965fc0`, merge `cdf304d`). Clone o repositório no Windows também.
+Git is the bridge. Run `git pull` before working; after completing a step, commit and push only when the owner asks.
+The 2026-12-03/04 Windows work was produced in a ZIP without Git and manually imported into Linux
+(commit `f965fc0`, merge `cdf304d`). Clone the repository on Windows too.
 
-- Edite com final de linha LF: `ppu_sysprx.cpp`, `ppu_hle.cpp` e `SMAA-License.txt` vieram em CRLF do Windows e
-  apareciam como reescritos por inteiro no diff.
-- Código só do Windows (APIs Win32, SEH, registradores de debug) fica dentro de `#ifdef _WIN32`, com um stub
-  no `#else`. Na importação, o hwwatch e a varredura de ponteiros do heapwatch (`ppu_loader.cpp`) não
-  compilavam no Linux.
-- O lift privado tem que ser o mesmo nos dois lados. Em 2026-12-04, o `tools/ds_jobwait_native.py` foi aplicado
-  também no lift do Linux, e os dois ficaram idênticos. No Linux, `ds_job_wait` devolve 0, então a espera gira
-  como antes.
+- Keep LF line endings. `ppu_sysprx.cpp`, `ppu_hle.cpp`, and `SMAA-License.txt` came from Windows with CRLF
+  and appeared as wholly rewritten in the diff.
+- Windows-only code (Win32 APIs, SEH, debug registers) belongs inside `#ifdef _WIN32`, with a stub in `#else`.
+  In the initial import, hwwatch and heapwatch pointer scanning (`ppu_loader.cpp`) did not compile on Linux.
+- The private lift must be identical on both sides. On 2026-12-04, `tools/ds_jobwait_native.py` was also applied
+  to the Linux lift, making both copies identical. On Linux, `ds_job_wait` returns 0, so waiting still spins.
 
-**Linux em 2026-12-04, depois do merge:**
-- engine, módulo de 60 fps, launcher e AppImage recompilados;
-- seed `ds-20261204-1` em `work/shader_seed`;
-- F2 copiado para `~/.config/deadsouls-port`.
+**Linux after the merge, 2026-12-04:**
+- Engine, 60 FPS module, launcher, and AppImage rebuilt
+- Shader seed `ds-20261204-1` in `work/shader_seed`
+- F2 copied to `~/.config/deadsouls-port`
 
-Teste sem janela de 60 s:
-- 60 flips/s;
-- 3260 voltas do chain nativo, sem STALL;
-- seed importado (5803 shaders);
-- 27997 receitas pré-compiladas, 0 falhas.
+Headless 60-second test:
+- 60 flips/s
+- 3260 native-chain loops with no STALL
+- 5803 shaders imported
+- 27997 recipes precompiled with 0 failures
 
-A impressão digital do glslang no Linux é a mesma do Windows novo (`f94f0e00efe37055`). A etapa de shaders
-(`PS3RECOMP_VK_PREWARM_ONLY`) também funciona no Linux.
+The Linux glslang fingerprint matches the new Windows build (`f94f0e00efe37055`).
+The shader stage (`PS3RECOMP_VK_PREWARM_ONLY`) also works on Linux.
 
-## Estado (2026-12-03)
+## Status (2026-12-03)
 
-### Corrigido (2026-12-03, falta confirmar jogando): o travamento no boot do Windows
+### Fixed (2026-12-03, in-game confirmation still needed): Windows boot hang
 
-- **Causa:** corrida no fim de cada volta do chain nativo. O interpretador lia um comando por vez; o job de fim
-  de volta (`JOB 4029C780`, logo antes do `NEXT` para o início) rodava num worker na hora, o PPU via a volta
-  pronta e regravava a lista inteira com JTS **antes** de o interpretador ler o `NEXT`. Ele então esperava
-  num JTS que ninguém ia trocar. O STALL mostrava `JTS wait` no slot depois do job de fim de volta.
-- **Correção:** `nc_interp_main` lê a lista por linha de 128 bytes, como o DMA do kernel do SPURS (o `NEXT`
-  vem junto com o `JOB`); relê ao mudar de linha, quando um JTS é trocado e depois do GUARD.
-  `DS_NC_LINE=0` volta ao comportamento antigo (A/B). O STALL agora também imprime os últimos 96 comandos
-  decodificados.
-- **Reproduzido no Windows nativo:** 3 de 3 execuções travavam (voltas 166, 402, 672); com a correção, 90 s
-  sem STALL (4469 voltas). `packaging/windows/test_run.ps1` roda o pacote sem o launcher, com o mesmo ambiente.
+- **Cause:** A race at the end of every native-chain loop.
+  The interpreter read one command at a time. When the loop-end job (`JOB 4029C780`, immediately before
+  `NEXT` back to the start) ran on a worker, the PPU noticed the loop was ready and rewrote the entire list
+  with a new JTS **before** the interpreter reached `NEXT`. The interpreter then waited on a JTS that nobody
+  would update. STALL showed `JTS wait` in the slot after the loop-end job.
+- **Fix:** `nc_interp_main` reads the list in 128-byte lines, like the SPURS kernel DMA (`NEXT` is read together
+  with `JOB`). It reloads after line changes, JTS changes, and after GUARD.
+  `DS_NC_LINE=0` restores the old behavior (A/B). STALL now also prints the last 96 decoded commands.
+- **Reproduced natively on Windows:** 3 of 3 runs hung (loops 166, 402, and 672). With the fix:
+  90 seconds without STALL and 4469 loops.
+  `packaging/windows/test_run.ps1` runs the package without the launcher, using the same environment.
 
-### Corrigido (2026-12-03, falta confirmar jogando): áudio "estourado" no Windows
+### Fixed (2026-12-03, in-game confirmation still needed): Windows audio distortion
 
-- **Causa:** buracos de 5 ms, não clipping. No ritmo por QPC do WASAPI (`cellAudio.c`), quando a fila do
-  dispositivo caía abaixo de 4 blocos (o relógio da placa anda um pouco mais rápido que o QPC; uns 40 s depois
-  do boot), o relógio re-ancorava e misturava 2 blocos com 8 µs de intervalo. O jogo escreve um bloco por
-  notificação, bem em cima da hora, então o segundo saía vazio: cerca de 150 por minuto.
-- **Correção:** fila baixa adianta o relógio ¼ de bloco por bloco, e duas misturas nunca ficam a menos de
-  meio bloco. `PS3_AUDIO_PACE=burst` volta ao comportamento antigo.
-- **Medido:** 151 blocos mudos em 60 s antes, 1 em 85 s depois. `AUDIO_GAPLOG=1` loga cada bloco vazio com o
-  intervalo desde a mistura anterior.
+- **Cause:** 5 ms holes, not clipping. In the WASAPI QPC pacing (`cellAudio.c`), when the device queue fell
+  below 4 blocks (the sound-card clock runs slightly faster than QPC, around 40 seconds after boot), pacing
+  re-anchored and mixed two blocks 8 µs apart. The game submits one block per notification almost on schedule,
+  so the second block could be empty: around 150 times per minute.
+- **Fix:** when the queue is low, advance the clock by one quarter block per block, and ensure that two mixes
+  are never less than half a block apart.
+  `PS3_AUDIO_PACE=burst` restores the old behavior.
+- **Measured:** 151 silent blocks in 60 seconds before, 1 in 85 seconds after.
+  `AUDIO_GAPLOG=1` logs every empty block and the interval since the previous mix.
 
-### Corrigido (2026-12-03, falta confirmar jogando): crash no início da batalha (Windows)
+### Fixed (2026-12-03, in-game confirmation still needed): crash at the start of battle (Windows)
 
-- **Causa:** bug do buffer de `FILE*` da UCRT. Em certas sequências `fseek`+`fread` (ex.: ler 0x4000 até 0x22000,
-  voltar para 0x21800 e ler 0x800), o `fread` devolve bytes de outro offset, enquanto o `ftell` diz o certo. O glibc
-  não tem isso. As entradas SLLZ pequenas (≤ 0x800) que ficam no meio de um setor do `battlestart.par` são lidas
-  pelo caminho de cache de setor (`E6562C`: lê o setor de 0x800 no buffer `01618948` e descompacta a partir de
-  `buf + (offset − setor)`). O setor vinha errado, o `E5801C` falhava (sem magic SLLZ) e o erro era ignorado. O
-  GMT ficava sem ser escrito, era marcado como carregado e a memória era reaproveitada: daí o tamanho de lixo e o
-  alloc NULL.
-- **Prova offline:** um programa C com a mesma CRT (/MT) refazendo as 120 leituras do fd 16 do log dá 8 erradas,
-  exatamente as que falharam no jogo. Com `setvbuf(_IONBF)`, dá 0.
-- **Correção:** `fs_host_unbuffer` (`ppu_fs.cpp`) deixa sem buffer os `FILE*` do cellFsOpen/SdataOpen no Windows.
-  `DS_FS_CRTBUF=1` volta ao comportamento antigo (A/B).
-- O use-after-free da `cloth_mesh` (tid 4) que aparecia na investigação era consequência, não causa.
-- **Confirmado jogando:** a batalha passou.
-- Diagnósticos removidos do pacote (2026-12-03):
-  - `patch_allocmap.py --revert` no lift e módulo recompilado;
-  - `defaults.env` de volta às 41 linhas originais.
-  - Backups: `KenzanGame_60.dll.bak-diag` e `defaults.env.bak-diag`.
-  - O código de diagnóstico no engine (`ppu_loader.cpp`: `[ldr]`, `[sllz]`, `DS_LZTEST`, heapwatch…) ficou, mas só
-    roda quando a variável de ambiente correspondente é ligada.
-- Depois disso, ele notou quedas de fps que não acontecem no Linux. Os diagnósticos pesavam, mas a causa
-  principal era outra (abaixo).
+- **Cause:** a bug in the UCRT `FILE*` buffer. In certain `fseek` + `fread` sequences
+  (for example, read from 0x4000 to 0x22000, seek back to 0x21800, and read 0x800),
+  `fread` returns bytes from another offset while `ftell` reports the correct position.
+  glibc does not have this issue.
+  Small SLLZ entries (≤0x800) inside a sector of `battlestart.par` are read by the sector-cache path
+  (`E6562C`: read an 0x800 sector into `01618948`, then decompress from
+  `buf + (offset - sector)`). With the wrong sector, `E5801C` failed to find the SLLZ magic and the error
+  was ignored. The GMT was never written, but was marked loaded and the memory was reused, producing garbage
+  sizes and a NULL allocation.
+- **Offline proof:** a C program using the same `/MT` CRT repeated the 120 reads of fd 16 from the log.
+  It produced 8 wrong reads, exactly the reads that failed in the game.
+  With `setvbuf(_IONBF)`, it produced zero.
+- **Fix:** `fs_host_unbuffer` (`ppu_fs.cpp`) disables buffering for `FILE*` objects created by
+  `cellFsOpen`/`SdataOpen` on Windows.
+  `DS_FS_CRTBUF=1` restores the old behavior (A/B).
+- The `cloth_mesh` use-after-free seen during the investigation was a consequence, not a cause.
+- **Confirmed in-game:** the battle proceeded.
+- Diagnostics removed from the package (2026-12-03):
+  - `patch_allocmap.py --revert` in the lift and recompiled module;
+  - `defaults.env` restored to its original 41 lines;
+  - backups: `KenzanGame_60.dll.bak-diag` and `defaults.env.bak-diag`;
+  - diagnostic code remains in the engine (`ppu_loader.cpp`: `[ldr]`, `[sllz]`, `DS_LZTEST`, heapwatch, etc.),
+    but runs only when the corresponding environment variable is enabled.
+- Afterwards, FPS drops were observed that do not occur on Linux. Diagnostics added some cost, but the main
+  cause was elsewhere (below).
 
-### Corrigido (2026-12-03, falta confirmar jogando): engasgos de shader no Windows
+### Fixed (2026-12-03, in-game confirmation still needed): Windows shader stutters
 
-- **Medido no log de uma sessão:** os workers compilaram 9 mil pipelines novos (75 s de trabalho). A imagem foi
-  segurada 93 vezes ("frames not shown for a missing pass"), a pior com 453 ms. Do seed, só 1.106 dos 17.631
-  pipelines pré-compilados foram usados.
-- **Causa:** as chaves `.spv` do cache incluem a impressão digital do glslang.
-  - O Linux (AppImage/nix) usa o **glslang 16.2.0 com o SPIRV-Tools embutido** (`ENABLE_OPT`, os passes de
-    legalização do HLSL; o engine pede `disableOptimizer = false`).
-  - O Windows usava o 15.4.0 com `ENABLE_OPT=OFF`.
-  - Por isso o seed (feito no Linux) nunca acertava no Windows.
-- **Correção:**
-  - glslang 16.2.0 com o SPIRV-Tools `fbe4f3ad…` e o SPIRV-Headers `04f10f65…` (os commits do `known_good.json`),
-    em `work\win\glslang16-install`. O `build_windows.ps1` já faz isso.
-  - Impressão digital nova: `f94f0e00efe37055` (antes `1cbf1b1afab6b051`). O seed acerta (0 misses no boot).
-- Os 20 mil pipelines do seed foram compilados uma vez, offline (9 min sem janela), no cache do driver
-  (`%LOCALAPPDATA%\ps3recomp\shader_cache\...\pipelines.bin`). Agora a pré-compilação leva 1,7 s.
-- **Num PC novo**, o primeiro boot vai compilar esses pipelines em segundo plano, por uns minutos.
-- Pacote: `KenzanRecomp.exe` novo; o anterior (glslang 15) ficou em `KenzanRecomp.exe.bak-g15`.
-- (2026-12-04) O `pipelines.bin` tinha inchado para 467 MB (pipelines do glslang 15 + os novos), e cada
-  regravação em segundo plano custava mais. Ele foi apagado e refeito offline (560 s sem janela):
-  - ficou com 235 MB;
-  - prewarm de 20.337 das 20.339 receitas em 0,9 s;
-  - 2 draws esperaram, no total de 1 ms.
-  - O `pipelines.rcp` foi mantido.
-- **Etapa de shaders no launcher (2026-12-03):**
-  - Engine: `PS3RECOMP_VK_PREWARM_ONLY=1` (`vk_pipe_async.inc`) roda o jogo sem janela e faz o prewarm em todos
-    os núcleos menos 2. Depois salva `pipelines.bin`/`.rcp` e sai.
-  - `PS3RECOMP_VK_PREWARM_PROGRESS=<arquivo>` grava `feitos total estado` (0 compilando, 1 pronto, 2 parado) a
-    cada 250 ms; se `<arquivo>.stop` existir, ele para mantendo o que já compilou.
-  - Launcher: `launcher/src/shaders.rs`. A etapa roda sozinha depois da instalação + verificação, e há o card
-    "Shaders" na aba Install (com Skip). O PLAY fica bloqueado enquanto ela roda. Logs em
-    `logs/shader_step_{out,err}.txt`.
-  - Medido neste PC (i5-12400F, AMD): 20.473 pipelines em 142 s com 8 threads (antes, com 3, eram 9 min).
-  - **O driver da AMD guarda um cache próprio por executável:** um exe novo (ou renomeado) recompila tudo,
-    mesmo com o `pipelines.bin` pronto, e incha o `pipelines.bin`. Depois de trocar o engine, rode a etapa.
-  - Backups: `KenzanRecomp.exe.bak-preshader` e `Dead Souls Launcher.exe.bak-preshader`.
-- **Cópia antiga depois de reinstalar (2026-12-04):** a reinstalação guarda o jogo anterior em `game.old-<segs>`
-  (20 GB). `launcher/src/oldcopy.rs` + `old_copies_card` (Home e Install) oferecem apagar, com confirmação, depois
-  que a verificação da cópia nova passa e sem nenhuma etapa rodando. Backup: `Dead Souls Launcher.exe.bak-oldcopy`.
+- **Measured in a session log:** workers compiled 9,000 new pipelines (75 seconds of work).
+  The frame was held 93 times because of missing passes, with the worst stall at 453 ms.
+  Only 1,106 of 17,631 precompiled seed pipelines were used.
+- **Cause:** cache `.spv` keys include the glslang fingerprint.
+  - Linux (AppImage/Nix) uses **glslang 16.2.0 with embedded SPIRV-Tools** (`ENABLE_OPT`,
+    HLSL legalization passes; the engine requests `disableOptimizer = false`).
+  - Windows used 15.4.0 with `ENABLE_OPT=OFF`.
+  - Therefore the Linux-generated seed did not match Windows.
+- **Fix:**
+  - glslang 16.2.0 with SPIRV-Tools `fbe4f3ad…` and SPIRV-Headers `04f10f65…`
+    (commits from `known_good.json`) in `work\win\glslang16-install`.
+    `build_windows.ps1` now does this.
+  - New fingerprint: `f94f0e00efe37055` (previously `1cbf1b1afab6b051`). The seed has zero misses at boot.
+- The 20,000 seed pipelines were compiled once offline (9 minutes headless) into the driver cache
+  (`%LOCALAPPDATA%\ps3recomp\shader_cache\...\pipelines.bin`). Prewarming now takes 1.7 seconds.
+- **On a new PC**, the first boot will compile these pipelines in the background for several minutes.
+- Package: new `KenzanRecomp.exe`; the previous glslang 15 build remains as
+  `KenzanRecomp.exe.bak-g15`.
+- (2026-12-04) `pipelines.bin` had grown to 467 MB from glslang 15 and new pipelines, making background
+  rewrites expensive. It was deleted and rebuilt offline (560 seconds headless):
+  - final size: 235 MB;
+  - prewarmed 20,337 of 20,339 recipes in 0.9 seconds;
+  - 2 draws waited, totaling 1 ms;
+  - `pipelines.rcp` was retained.
+- **Shader stage in the launcher (2026-12-03):**
+  - Engine: `PS3RECOMP_VK_PREWARM_ONLY=1` (`vk_pipe_async.inc`) runs the game without a window and prewarms
+    using all cores except 2, then saves `pipelines.bin`/`.rcp` and exits.
+  - `PS3RECOMP_VK_PREWARM_PROGRESS=<file>` writes `completed total state` every 250 ms
+    (0 compiling, 1 ready, 2 stopped). If `<file>.stop` exists, it stops while retaining completed work.
+  - Launcher: `launcher/src/shaders.rs`. The stage runs automatically after install and verification and has
+    a "Shaders" card with Skip in the Install tab. PLAY is blocked while it runs.
+    Logs: `logs/shader_step_{out,err}.txt`.
+  - Measured on i5-12400F + AMD: 20,473 pipelines in 142 seconds with 8 threads
+    (previously 9 minutes with 3).
+  - **The AMD driver keeps a cache specific to each executable:** a new or renamed executable recompiles
+    everything even with `pipelines.bin` already present and can enlarge `pipelines.bin`.
+    Run the stage again after replacing the engine.
+  - Backups: `KenzanRecomp.exe.bak-preshader` and `Dead Souls Launcher.exe.bak-preshader`.
+- **Old copy after reinstall (2026-12-04):** reinstall moves the previous game into `game.old-<hash>` (20 GB).
+  `launcher/src/oldcopy.rs` and `old_copies_card` (Home and Install) offer confirmed deletion after the new
+  copy passes verification and no stage is running.
+  Backup: `Dead Souls Launcher.exe.bak-oldcopy`.
 
-### Em teste (2026-12-04): a thread principal esperando jobs de SPU no Windows
+### Under Test (2026-12-04): main thread waiting for SPU jobs on Windows
 
-- **Medido jogando (mapa lotado de NPCs, batalha):** a thread principal fica a ~88% mesmo a 60 fps. O
-  `[jobwait]` mostra 50–56 ms/s de espera por job (`dsja`) em média e até 340–362 ms/s nas janelas pesadas. A
-  espera mais longa a cada 5 s fica quase sempre entre 1,2 e 1,4 ms.
-- **PGO (cena 1, `D:\DeadSouls\pgo`):** não mudou a thread principal (89,5% → 88,4%) nem a tela de título.
-- **Causa:** a espera do JTS no interpretador do chain (`usleep(20)` em `nc_interp_main`) cai no sono ocioso
-  (`ps3w_idle_sleep_ns`: 0,5–1,5 ms por cochilo depois de 2 ms parado). O PPU troca o JTS e fica girando à
-  espera do job até o interpretador acordar.
-- **Correção (`spu_jobrec.c` `nc_jts_nap`, Windows):** o cochilo longo também acaba quando uma thread PPU
-  começa a esperar um job. `ds_yield`/`ds_sleep_us` (`spu_njobs.c`) chamam `ds_nc_kick` se o papel da thread
-  (`ps3_host_place_role`, novo em `host_place.c`) for MAIN ou PPU. `DS_NC_KICK=0` volta ao comportamento
-  antigo (A/B).
-- **Medido sem janela na tela de título (mesmo exe, A/B duas vezes):**
-  - espera por job: de 16,4–16,8 para 3,8–3,9 ms/s;
-  - espera mais longa: de 1,0–1,1 para 0,11–0,12 ms;
-  - custo: +0,13–0,15 núcleo (desligar o sono custava +1,5).
-- Falta medir jogando.
-- **Espera nativa dos jobs (2026-12-04, no pacote):**
-  - `tools/ds_jobwait_native.py <lift>/recompiled60` (já aplicado no lift privado, 26 esperas) troca a espera
-    girando por `ds_spin_wait_ext_ea(n, busy_ea)`. No Windows, ela dorme em `ds_job_wait`
-    (`spu_jobrec.c`: `WaitOnAddress` numa geração que cada job do chain nativo incrementa; o aviso só sai se
-    houver alguém esperando). `DS_JOBWAIT_NATIVE=0` volta a girar. Módulo em `D:\DeadSouls\build\m60jw`.
-  - Tela de título (A/B sem janela): antigo 2,36 núcleos e 17 ms/s de espera; só o kick 2,47 e 3,8 ms/s;
-    nativo 2,46 e 3,2 ms/s. Nenhuma espera bateu no limite de 2 ms. O ganho de verdade, se houver, é no mapa
-    lotado (50–360 ms/s de espera): falta medir jogando.
-- **Amostrador por thread (2026-12-04):** `PS3_SAMPLE=5 PS3_SAMPLE_THREADS=1 [PS3_SAMPLE_FROM=<s>]`
-  (`ppu_loader.cpp`). Por thread: CPU exata (`GetThreadTimes`, com o kernel), onde ela roda (amostras no nosso
-  código) e onde ela espera (chamada do Windows + quem chamou, pela pilha). Endereços do exe: religue uma
-  cópia com `/DEBUG` (`D:\DeadSouls\build\linksym.cmd`, gera `KenzanRecomp_sym.exe/.pdb`) e rode
-  `llvm-symbolizer`; o pdb só tem símbolos públicos (funções `static` saem com o nome do público anterior).
-  - **Achado:** o Windows não tem libavcodec, então `cri_video_native.c` não entra e os vídeos da CRI são
-    decodificados no SPU emulado (`spu_0009`, duas SPUs), mais o conversor YUV→RGBA (`spu_0008`, emulado nos
-    dois sistemas). Na tela de título, as 4 threads de SPU somam ~1,3 núcleo nisso.
-  - Outros na tela de título: o interpretador do chain usa ~21% de um núcleo, quase tudo em
-    `SwitchToThread` e nos cochilos (12% em kernel); a thread do gcm usa ~16%, girando em
+- **Measured in-game (crowded NPC map, battle):** the main thread remains around 88% busy even at 60 FPS.
+  `[jobwait]` shows 50–56 ms/s of waiting per job (`dsja`) on average and 340–362 ms/s during heavy windows.
+  The longest wait measured every 5 seconds is almost always 1.2–1.4 ms.
+- **PGO (scene 1, `D:\DeadSouls\pgo`):** no change in main-thread usage (89.5% → 88.4%) or title screen.
+- **Cause:** JTS waiting in the chain interpreter (`usleep(20)` in `nc_interp_main`) enters idle sleep
+  (`ps3w_idle_sleep_ns`: 0.5–1.5 ms naps after 2 ms idle). The PPU updates JTS and spins waiting for the job
+  until the interpreter wakes.
+- **Fix (`spu_jobrec.c`, `nc_jts_nap`, Windows):** wake a long nap when a PPU thread starts waiting for a job.
+  `ds_yield`/`ds_sleep_us` (`spu_njobs.c`) call `ds_nc_kick` if the thread role from
+  `ps3_host_place_role` (`host_place.c`) is MAIN or PPU.
+  `DS_NC_KICK=0` restores the old behavior (A/B).
+- **Measured headless on the title screen (same executable, A/B twice):**
+  - job wait: 16.4–16.8 to 3.8–3.9 ms/s;
+  - longest wait: 1.0–1.1 to 0.11–0.12 ms;
+  - cost: +0.13–0.15 core (disabling sleep cost +1.5).
+- In-game measurement is still needed.
+- **Native job wait (2026-12-04, in package):**
+  - `tools/ds_jobwait_native.py <lift>/recompiled60` replaces busy-spin waits in the private lift
+    (26 waits) with `ds_spin_wait_ext_ea(n, busy_ea)`.
+    On Windows it waits in `ds_job_wait` (`spu_jobrec.c`: `WaitOnAddress` on a generation incremented by every
+    native-chain job; notification occurs only when a waiter exists).
+    `DS_JOBWAIT_NATIVE=0` restores spinning. Module: `D:\DeadSouls\build\m60jw`.
+  - Title-screen A/B, headless: original 2.36 cores and 17 ms/s wait; kick only 2.47 cores and 3.8 ms/s;
+    native wait 2.46 cores and 3.2 ms/s. No wait reached the 2 ms limit.
+    The real benefit, if any, should be in crowded maps (50–360 ms/s wait), requiring in-game measurement.
+- **Per-thread sampler (2026-12-04):**
+  `PS3_SAMPLE=5 PS3_SAMPLE_THREADS=1 [PS3_SAMPLE_FROM=<s>]` (`ppu_loader.cpp`).
+  Reports exact CPU time per thread (`GetThreadTimes`, kernel time), where it executes
+  (samples in our code), and where it waits (Windows call plus caller from the stack).
+  For executable addresses, relink a copy with `/DEBUG`
+  (`D:\DeadSouls\build\linksym.cmd`, producing `KenzanRecomp_sym.exe/.pdb`) and run `llvm-symbolizer`;
+  PDB files contain only public symbols, so static functions may appear under the preceding public name.
+  - **Finding:** Windows has no libavcodec, so `cri_video_native.c` is not used.
+    CRI videos are decoded in the emulated SPU (`spu_0009`, two SPUs), and YUV→RGBA conversion
+    (`spu_0008`) is emulated on both systems.
+    On the title screen, the 4 SPU threads consume about 1.3 cores on this work.
+  - Other title-screen usage: the chain interpreter uses about 21% of a core, mostly in
+    `SwitchToThread` and naps (12% in the kernel); the GCM thread uses about 16% spinning in
     `cellGcm_fifo_kick_wait`.
-- **Flip dormindo e interpretador sem giro (2026-12-04, no pacote):**
-  - Causa do item 4 do amostrador: o limitador de 60 fps (`PS3_FLIP_LIMIT=1`, `gcm_flip_request` em
-    `cellGcmSys.c`) espera o próximo vblank num laço de `ppu_gcm_pump()` + `Sleep(0)`. No Windows o `Sleep(0)`
-    volta na hora, então a thread principal girava até um frame inteiro em toda cena leve (no Linux,
-    `nanosleep` de 250 µs). Agora dorme 250 µs num timer de alta resolução. `PS3_FLIP_WAIT_SPIN=1` volta ao
-    antigo.
-  - `DS_NC_SPIN_US` (`nc_jts_nap`): quanto tempo o JTS gira antes de cochilar. Antes eram 2000 µs; o padrão
-    agora é 0, porque o kick já acorda o cochilo.
-  - Medido na tela de título (sem janela, espera nativa ligada):
-    - antigo: 2,49 núcleos, principal a 62%;
-    - só o flip: 1,90 núcleos, principal a 8%;
-    - flip + giro 0: 1,73 núcleos.
-    - Em todos, 60 fps; a espera por job ficou entre 3,4 e 4,2 ms/s.
-- **Pacote (2026-12-04):** `KenzanRecomp.exe` com o kick, a espera nativa, o flip dormindo e o giro 0 (backup
-  `.bak-preflip`); `KenzanGame_60.dll` sem PGO, com as 26 esperas nativas (`m60jw`; a de PGO cena 1 ficou em
-  `.bak-pgo1`, a de cena 1+2 em `D:\DeadSouls\build\m60use2`). Etapa de shaders refeita (7 s, sem recompilar).
-  Sem janela na tela de título: 1,75 núcleos, principal a 8%, 60 fps. Falta jogar.
-- **Testes sem janela:** use `PS3RECOMP_VK_SHADER_CACHE=<pasta temporária>` e `PS3RECOMP_VK_PIPE_PREWARM=0`.
-  Um exe novo ou renomeado faz o driver da AMD recompilar tudo e incha o `pipelines.bin` do jogador.
-- Ainda não confirmei se o Linux usou exatamente esse commit do SPIRV-Tools. O seed acertou, então ao menos os
-  shaders testados batem.
+- **Sleeping flip and interpreter spin removal (2026-12-04, in package):**
+  - Cause of sampler item 4: the 60 FPS limiter (`PS3_FLIP_LIMIT=1`, `gcm_flip_request` in
+    `cellGcmSys.c`) waits for the next vblank in a `ppu_gcm_pump()` + `Sleep(0)` loop.
+    On Windows, `Sleep(0)` returns immediately, so the main thread spun for an entire frame in every light
+    scene (Linux uses 250 µs `nanosleep`). It now sleeps 250 µs with a high-resolution timer.
+    `PS3_FLIP_WAIT_SPIN=1` restores the old behavior.
+  - `DS_NC_SPIN_US` (`nc_jts_nap`): how long JTS spins before napping.
+    The previous 2000 µs default is now 0 because the kick wakes naps.
+  - Measured headless on the title screen with native wait enabled:
+    - original: 2.49 cores, main thread 62%;
+    - flip only: 1.90 cores, main thread 8%;
+    - flip + spin 0: 1.73 cores;
+    - all remained at 60 FPS; job wait was 3.4–4.2 ms/s.
+- **Package (2026-12-04):** `KenzanRecomp.exe` includes kick, native wait, sleeping flip, and spin 0
+  (backup `.bak-preflip`);
+  `KenzanGame_60.dll` is PGO-free with 26 native waits (`m60jw`; PGO scene 1 remains in `.bak-pgo1`,
+  scenes 1+2 in `D:\DeadSouls\build\m60use2`).
+  The shader stage was rebuilt in 7 seconds without recompilation.
+  Headless title screen: 1.75 cores, main thread 8%, 60 FPS. In-game confirmation is still needed.
+- **Headless tests:** use `PS3RECOMP_VK_SHADER_CACHE=<temporary directory>` and
+  `PS3RECOMP_VK_PIPE_PREWARM=0`. A new or renamed executable makes the AMD driver rebuild everything and
+  enlarge the player's `pipelines.bin`.
+- It has not been confirmed that Linux used exactly the same SPIRV-Tools commit.
+  The seed matched, so at least the tested shaders agree.
 
-### Em teste (2026-12-03): CPU alta no Windows (a ventoinha não para)
+### Under Test (2026-12-03): high Windows CPU usage (fan will not stop)
 
-- **Medido jogando:** 3,4 núcleos ocupados, com 3 threads a 100%: uma SPU (`spu_exec_thread_proc`), a
-  principal e uma pthread.
-- **Causa provável:** no Windows, as esperas abaixo de 1 ms (`ds_sleep_us`, `usleep` e `nanosleep` via
-  `win32_posix_min.c`) giram em QPC + `SwitchToThread`. Quem espera trabalho com sleeps de 20 µs ocupa um
-  núcleo inteiro; no Linux o `nanosleep` dorme. Exemplos: o `gs-task-native` passa cerca de 4,7 s de cada 5 s
-  esperando, e o interpretador do chain espera num JTS.
-- **Mudança:** `ps3w_idle_sleep_ns`. Depois de 2 ms seguidos só de sleeps (menos de 50 µs de trabalho entre
-  eles), a thread dorme num waitable timer de alta resolução.
-  - `DS_IDLE_SLEEP=0` volta a girar; `DS_IDLE_AFTER_US` ajusta o limiar.
-  - **Medido na tela de título (A/B de 30 s):** de 3,95 para 2,31 núcleos; a thread mais quente caiu de 100%
-    para 57%. Continua a 60 fps, com o áudio perfeito. Está no pacote; falta ver o fps jogando.
-- **Causa do crash da batalha (2026-12-03):** não é falta de memória.
-  - O tamanho pedido vem de `func_00E6A908`, que lê `object+0x34` + índice×64. Na falha, o objeto
-    (`61A59800`) ainda estava **sem relocação**: `+0x34 = 0x0002E3FC`, um offset de arquivo, que aponta para o
-    código do jogo, e os outros campos também eram offsets crus. Daí o tamanho de lixo (0x96FA0180) e o NULL.
-  - Provável corrida entre o carregamento/relocação de um recurso (battlestart.par, aberto 2 vezes logo
-    antes) e o uso dele.
-  - `DS_FS_READ_BUF=1` (`ppu_fs.cpp`) loga cada leitura com o buffer de destino, a thread e o lr.
-  - Na falha, o heapwatch redespeja o objeto 30 e 300 ms depois.
-  - Os dois estão ligados no `defaults.env` do pacote.
-- **Mais 2 crashes (DS_FS_READ_BUF):**
-  - Os objetos ruins (`61A59800`, `61A3E080`) ficam na região `619E2000..` onde o `common.par` é lido no
-    boot (área temporária, reaproveitada depois). O conteúdo muda a cada vez e não bate com o arquivo.
-  - O crash vem logo depois da última leitura do `battlestart.par`: tid 10 lê pedaços em `40276B00` (staging)
-    e cabeçalhos de 0x800 em `01618948`; tid 1 usa os dados.
-  - Bem antes, o runner nativo roda o sub-chain `0150EAA0` (jobs `01241400`, que confiei sem a verificação
-    do shadow).
-  - **A/B com `DS_NATIVE_CHAIN=0`: crashou idêntico.** Mesmo objeto `61A3E080`, mesmo tamanho `0x7E85280`
-    e mesma memória da jogada anterior, partindo do mesmo save. Ou seja:
-    - não é o runner nativo (ele foi religado);
-    - não é corrida: é determinístico.
-  - O objeto é de **outro tipo**: um nó com floats e ponteiros para vizinhos.
-  - `func_0034CD0C` pega o ponteiro em `entidade+0x11C` (com o byte `+8 == 1`) e chama
-    `func_00E8BD98(ptr, 0)`; antes, salva e altera `[0150BCA0+4/+8]`.
-  - Na falha, o heapwatch agora varre a RAM atrás de onde esse ponteiro está guardado e imprime cada lugar
-    lido como `entidade+0x11C`.
-  - **Varredura (3ª queda, objeto `61AA3180`):** o ponteiro está num pedido de carregamento do
-    `battlestart.par`.
-    - O par é lido assim: TOC de 0x3000 em `619E2000`, pedaços comprimidos no staging `40276B00`, pedaços
-      crus direto no destino. Tudo é descompactado para `619E5000..61B9A000`, a mesma região que o
-      `common.par` usou no boot.
-    - O objeto ruim fica **dentro da área descompactada** e o conteúdo não é um cabeçalho de motion.
-    - Hipótese: um pedaço descompactado sai com tamanho ou conteúdo errado e desloca o resto.
-  - As cópias em `hdd0` e no disco são idênticas (o hash bate). Os natives `zz_nj_dsj*` não usam `long`.
-  - **Próximo A/B:** `DS_NATIVE_JOBS=0` no `defaults.env` do pacote (backup em
-    `defaults.env.bak-nativejobs`).
-  - **4ª queda (objeto `61AA3180`, pedido em `619E9000`, byte `+8 == 1`, tamanho 0x1000 cru):** o crash vem
-    **com o `battlestart.par` ainda sendo lido** (última leitura em 0x15F000 de 0x16A800). Pela TOC, o único
-    arquivo cru de 0x1000 ainda não lido é o nº 134 (`p_WHA_aim_stand.gmt`, em 0x168000), e nenhuma leitura
-    foi para `61AA3180`. Ou seja, o pedido foi marcado pronto **antes** de os dados chegarem: o conteúdo lá
-    não aparece descompactado em `battlestart`, `common` nem `all.par` (SLLZ conferido offline, 136 arquivos
-    batem de tamanho). Só no Windows: o Linux jogou 3 h sem isso. Suspeita: ordem/sincronização entre a
-    thread de leitura (tid 10) e quem marca o pedido pronto.
-  - **`DS_NATIVE_JOBS=0` crashou igual** (objeto `61A1C580`, pedido `619D0600`, de novo com o
-    `battlestart.par` em 0x15F000). Mas esse A/B **não desligou os jobs nativos**: com `DS_NATIVE_CHAIN=1`, o
-    runner roda os dsj* nativos por conta própria (`nj_run` em `spu_njobs.c`), e o `DS_NATIVE_JOBS` só
-    controla o modo "live" do chain emulado. E no A/B antigo com `DS_NATIVE_CHAIN=0`, o live estava ligado.
-    Até aqui, nenhum teste rodou com todo o SPU emulado. Próximo: `DS_NATIVE_CHAIN=0` + `DS_NATIVE_JOBS=0`
-    (backup em `defaults.env.bak-allnative`).
-  - **Tudo emulado (`DS_NATIVE_CHAIN=0` + `DS_NATIVE_JOBS=0`) crashou idêntico**: objeto `61A3E080`, tamanho
-    `0x7E85280`, igual a uma queda anterior. **Os jobs nativos estão descartados**; os dois voltaram a 1.
-    - Nessa jogada, o `battlestart.par` foi carregado inteiro na 1ª batalha (fd 16, até 0x169000). Na 2ª, foi
-      recarregado nos mesmos endereços e o crash veio de novo logo após a leitura em 0x15F000: sempre no mesmo
-      ponto do fluxo. Ou seja, é determinístico, não é corrida de tempo.
-    - O destino do pedido (`61A3E080`) guarda um objeto vivo de outro tipo (floats e ponteiros para vizinhos
-      `61A3xxxx`). Suspeita: a mesma memória está sendo usada para duas coisas.
-    - A varredura agora imprime a estrutura inteira que guarda o ponteiro (hex + texto), para ler o nome do
-      arquivo do pedido.
-  - **O pedido é `battlestart/e_zom_generate_dead_atk_04_st.gmt`** (TOC nº 49: SLLZ, 0x1000 descompactado,
-    0x465 compactado em 0x92973). Ele cabe inteiro no bloco de 0x800 lido em 0x92800 (para `01618948`), então
-    é descompactado direto do buffer de cabeçalho. O destino `61AA3180` saiu igual em 2 jogadas, mas com um
-    conteúdo diferente a cada vez, e nunca um GMT.
-    - A descompressão SLLZ é PPU levantado (`func_00E584E0`, laços de byte), igual nos dois sistemas.
-    - **`DS_HWWATCH=<ea>,...`** (`ppu_loader.cpp`): até 4 palavras nos registradores de debug da CPU, em todas
-      as threads. Cada escrita é logada com a função escritora (lifted, engine ou CRT), a thread e a pilha do
-      host; na falha do heapwatch, imprime as últimas 32 escritas. Testado no boot. Está no `defaults.env` com
-      os 4 destinos já vistos.
-  - **Resultado do hwwatch:** dessa vez o pedido era `e_zom_arrange_manekin_m.gmt` (outro GMT pequeno
-    compactado, 0x1000). O destino `61A3E080` é **um objeto vivo** desde a aventura entre as batalhas.
-    - Ele foi alocado pela tid 1 via `func_00010768` (malloc do jogo), lr `000227FC`, chamado de
-      `00022510`/`0002D378`; zerado por `0004CA90`.
-    - A tid 4 grava floats nele a cada frame (`func_00FCD66C`, `00030748`).
-    - Na 2ª batalha, o carregador de motion manda o arquivo para esse mesmo endereço: **dois donos da mesma
-      memória.**
-    - Na 1ª batalha, esses endereços tinham dados do `battle.par`/`a130.par` (descompactador
-      `func_00E5801C`).
-  - **Heap do jogo:** malloc `0x10768`, free `0x107DC`, push `0x10614` e pop `0x1069C`, sob o lwmutex do
-    gerente em `0x0151A230`. Há uma pilha de heaps por thread: `+0x1018` é o id da main, `+0x1020` o número de
-    slots, `+0x1028+8i` os ids, e as pilhas ficam em `+0x10A8 + i*0x1004`. Uma thread fora da tabela usa a
-    pilha da main.
-    - **`DS_HEAPSTACK=1`** (gancho em `ps3_hle_call`, nid `sys_lwmutex_unlock`, `ppu_sysprx.cpp`): loga cada
-      malloc/free em `DS_HEAPSTACK_LO..HI` com thread, slot, profundidade, heap e chamador. Avisa uma vez por
-      thread que cai na pilha da main. Está no pacote com `61A10000..61AB0000`.
-    - Resultado: tudo em `61A10000..61AB0000` vem do heap 5 (`0151A6E0`), na tid 1; nenhuma thread cai na
-      pilha da main.
-  - **`DS_HEAPMAP=1`** (`ppu_loader.cpp`): a cada 20 ms lê a tabela dos 14 heaps do gerente (base/fim e 5
-    sub-faixas) e imprime quando muda, com `OVERLAP` entre heaps. No boot não há sobreposição: o heap 5 é
-    `61731D00..63031D00` (25 MB) e contém os 4 destinos do crash. Os sub-heaps são aninhados (o sub1 do heap 7
-    fica num bloco do heap 7).
-  - **`DS_ALLOCMAP=1`**: o mapa de todos os blocos vivos dos dois alocadores do jogo.
-    - `tools/patch_allocmap.py <lift>/recompiled60` embrulha no lift privado as funções internas:
-      - alloc de heap `71AA4`/`7216C`, free de heap `71BEC`;
-      - memalign `FC32DC`, malloc `FC1494` e free `FC0670` do mspace.
-      - Cada wrapper avisa o engine por `ps3_hle_call(0xD5A1A11C)`. `--revert` desfaz.
-    - Alarmes: `OVERLAP` (bloco novo sobre um vivo, com os dois donos e a cadeia de chamadas), `OUTSIDE`
-      (bloco fora do seu heap) e `UNKNOWN FREE`.
-    - Na falha do heapwatch, `ds_allocmap_dump` imprime o dono atual do destino e a história dele.
-    - `DS_ALLOCMAP_WATCH` loga ao vivo cada evento que toca os endereços listados.
-    - Boot + título: 0 alarmes, 60 fps. No pacote (DLL e exe novos; backups `*.bak-allocmap`), com
-      `DS_HEAPSTACK=0`.
-  - **Resultado do allocmap: é um uso depois de liberar (use-after-free).** Nenhum alarme de alocador: os
-    heaps estão sãos.
-    - Na aventura, a tid 1 aloca um objeto-grade de 0x10FF0 (malloc `0x10768`, lr `000227FC`).
-    - Ele mora no membro `+0x190` de um dono, e o destrutor do dono (`func_00FCEAD8`, via free `0x1084C`)
-      o libera no meio da aventura.
-    - A `mt_task_thread` (tid 4) **continua atualizando a grade todo frame**, sem parar. A cadeia é
-      `3F518 → 246D0 → 302B0 → 2D6A0 → 22BA4 → FCD66C`.
-    - Na 2ª batalha, o heap entrega essa memória (já livre, legitimamente) a um GMT de 0x1000. A tid 4
-      escreve floats no cabeçalho dele, o tamanho vira lixo e o alloc devolve NULL.
-    - **Falta saber por que a tid 4 não larga o objeto.** Ou o Windows quebra a sincronização que a
-      desregistra, ou no Linux o mesmo UAF existe e não acerta nada.
-    - Checagem `STALE` (kind 7, antes do corpo das 5 funções da cadeia): avisa quando r3/r4/r5 apontam para
-      memória já liberada e imprime o r3 de cada nível (a entidade). Não disparou: a memória já estava
-      reaproveitada.
-    - `DANGLING` (na liberação, varre as entidades vistas pela tid 4 e confere de novo 1 s depois) achou o
-      dono:
-      - É um **`cloth_mesh`** (a string `cloth_mesh.h` está ao lado do vtable base `011D5480`).
-      - O destrutor dele (`31310`, que deleta; `31188`, o base) tira a malha da lista do gerente de tarefas
-        (`func_00C70A64` embutida: vetor em `M+0xFC`, contagem em `M+0x100`, com `M = [[0x014EC864]+0x234]`).
-        Depois deleta os filhos (o dono da grade, `FCEAD8`) e se libera.
-      - A `mt_task_thread` (`func_00C70D90`) percorre `M+0x904` e `M+0xFC` e chama `3F518(malha)` para cada
-        item. Ela continua chamando para a malha morta: a remoção não a tirou da lista que a tid 4 percorre.
-    - Sonda `[cloth]` (kinds 8 e 9, na entrada e na saída de `31188`, `31310` e `C70D90`): mostra G, M e a
-      posição da malha nas listas de M e de cada gerente que a tid 4 percorre. No boot, a tid 4 percorre
-      `61835300`, cujo vetor `+0xFC` fica dentro do próprio objeto (`+0x104`).
-- Na mesma jogada, a 2ª batalha passou sem crash. O alocador `0150BCA0` não falhou e terminou com 21 MB vivos
-  (9280 allocs, 3400 frees). O crash depende de tempo e de memória: continuar olhando o heapwatch.
+- **Measured in-game:** 3.4 cores occupied, with 3 threads at 100%:
+  one SPU (`spu_exec_thread_proc`), the main thread, and one pthread.
+- **Probable cause:** on Windows, waits shorter than 1 ms (`ds_sleep_us`, `usleep`, and `nanosleep`
+  through `win32_posix_min.c`) spin using QPC + `SwitchToThread`.
+  Code waiting for work with 20 µs sleeps can occupy an entire core; on Linux, `nanosleep` actually sleeps.
+  For example, `gs-task-native` waits for about 4.7 seconds out of every 5, and the chain interpreter waits on JTS.
+- **Change:** `ps3w_idle_sleep_ns`. After 2 ms of uninterrupted sleeps with fewer than 50 µs of work between
+  them, the thread sleeps on a high-resolution waitable timer.
+  - `DS_IDLE_SLEEP=0` restores spinning.
+  - `DS_IDLE_AFTER_US` adjusts the threshold.
+  - **Measured on the title screen (30-second A/B):** 3.95 → 2.31 cores;
+    the hottest thread dropped from 100% to 57%. It still stayed at 60 FPS with perfect audio.
+    It is in the package, but in-game FPS has not yet been measured.
+- **Battle crash cause (2026-12-03): not lack of memory.**
+  - The requested size comes from `func_00E6A908`, which reads `object+0x34 + index×64`.
+    On failure, the object (`61A59800`) was still **unrelocated**:
+    `+0x34 = 0x0002E3FC`, a file offset pointing into game code, and the other fields were also raw offsets.
+    This produced the garbage size `0x96FA0180` and a NULL allocation.
+  - Probable race between loading/relocating a resource (`battlestart.par`, opened twice immediately beforehand)
+    and using it.
+  - `DS_FS_READ_BUF=1` (`ppu_fs.cpp`) logs every read with destination buffer, thread, and LR.
+  - On failure, heapwatch re-scans the object 30 ms and 300 ms later.
+  - Both are enabled in the package `defaults.env`.
+- **Two more crashes (DS_FS_READ_BUF):**
+  - The bad objects (`61A59800`, `61A3E080`) were in `619E2000..`, where `common.par` is read at boot
+    (a temporary area reused later). Their contents changed each time and did not match the file.
+  - The crash occurred immediately after the final `battlestart.par` read:
+    tid 10 read pieces at `40276B00` and 0x800-byte headers at `01618948`; tid 1 used the data.
+  - Just before it, the native runner ran sub-chain `0150EAA0` (`01241400` jobs, trusted without shadow
+    verification).
+  - **A/B with `DS_NATIVE_CHAIN=0`: identical crash.** Same object `61A3E080`, same size `0x7E85280`,
+    and same memory state from the previous run, starting with the same save. Therefore:
+    - not the native runner (it was restored);
+    - not timing: deterministic.
+  - The object is a **different type**: a node with floats and pointers to neighbors.
+  - `func_0034CD0C` reads the pointer at `entity+0x11C` (where byte `+8 == 1`) and calls
+    `func_00E8BD98(ptr, 0)`; before that it saves and modifies `[0150BCA0+4/+8]`.
+  - On failure, heapwatch now scans RAM for locations storing that pointer and prints each match as
+    `entity+0x11C`.
+  - **Scan (third crash, object `61AA3180`):** the pointer was in a `battlestart.par` load request.
+    - The PAR is read as follows: 0x3000-byte TOC at `619E2000`, compressed pieces in staging buffer
+      `40276B00`, and raw pieces directly at their destinations.
+      Everything is decompressed into `619E5000..61B9A000`, the same region previously used by `common.par`.
+    - The bad object was **inside the decompression area**, and its contents were not a motion header.
+    - Hypothesis: a decompressed piece has the wrong size or contents and displaces the rest.
+  - Copies on `hdd0` and disk are identical (hashes match). Native `zz_nj_dsj*` functions do not use `long`.
+  - **Next A/B:** set `DS_NATIVE_JOBS=0` in the package `defaults.env`
+    (backup `defaults.env.bak-nativejobs`).
+  - **Fourth crash (object `61AA3180`, request at `619E9000`, byte `+8 == 1`, raw size 0x1000):**
+    the crash occurs **while `battlestart.par` is still being read** (last read at `0x15F000` of `0x16A800`).
+    According to the TOC, the only remaining unread raw 0x1000 file is entry 134
+    (`p_WHA_aim_stand.gmt`, at `0x168000`), and no read targeted `61AA3180`.
+    Therefore the request was marked ready **before the data arrived**.
+    The bytes are absent from decompressed `battlestart`, `common`, or `all.par` output.
+    Offline, 136 SLLZ file sizes were verified.
+    This did not occur during 3 hours of Linux play, so read-thread/request-completion ordering or synchronization
+    is suspected.
+  - **`DS_NATIVE_JOBS=0` also crashed identically** (object `61A1C580`, request `619D0600`,
+    again while `battlestart.par` was at `0x15F000`).
+    However, this A/B did **not disable native jobs**: with `DS_NATIVE_CHAIN=1`, `nj_run` in `spu_njobs.c`
+    runs dsj* native jobs independently, while `DS_NATIVE_JOBS` only controls live mode of the emulated chain.
+    In the earlier `DS_NATIVE_CHAIN=0` A/B, live mode was enabled.
+    No test has yet run with the entire SPU emulated. Next: `DS_NATIVE_CHAIN=0` + `DS_NATIVE_JOBS=0`
+    (backup `defaults.env.bak-allnative`).
+  - **Fully emulated (`DS_NATIVE_CHAIN=0` + `DS_NATIVE_JOBS=0`) crashed identically**:
+    object `61A3E080`, size `0x7E85280`, same as a previous crash.
+    **Native jobs were eliminated**; both variables reverted to 1.
+    - In this run, `battlestart.par` was loaded completely in the first battle (fd 16, through `0x169000`).
+      It was reloaded at the same addresses in the second battle, and the crash occurred again immediately
+      after reading `0x15F000`: always at the same flow position. It is deterministic, not timing-dependent.
+    - The request destination (`61A3E080`) held a live object of another type
+      (floats and neighbor pointers `61A3xxxx`). The memory is likely being used for two purposes.
+    - The scan now prints the complete structure containing the pointer (hex and text) to reveal the request filename.
+  - **The request is `battlestart/e_zom_generate_dead_atk_04_st.gmt`**
+    (TOC entry 49: SLLZ, decompressed 0x1000, 0x465 compressed at `0x92973`).
+    It fits entirely in the 0x800 block read at `0x92800` (for `01618948`), so it is decompressed directly
+    from the header buffer. Destination `61AA3180` was at the same address in 2 runs but contained different
+    contents each time and was never a GMT.
+    - SLLZ decompression is lifted PPU code (`func_00E584E0`, byte loops), identical on both systems.
+    - **`DS_HWWATCH=<ea>,...`** (`ppu_loader.cpp`): watches up to 4 CPU debug-register words across all threads.
+      Every write is logged with writer function (lifted, engine, or CRT), thread, and host stack.
+      On heapwatch failure, it prints the last 32 writes.
+      Tested at boot and already contains the four crash destinations in `defaults.env`.
+  - **hwwatch result:** this time the request was `e_zom_arrange_manekin_m.gmt`
+    (another small compressed GMT, 0x1000). Destination `61A3E080` was a **live object** from the adventure
+    section between battles.
+    - It was allocated by tid 1 through `func_00010768` (game malloc), LR `000227FC`,
+      called from `00022510`/`0002D378`, and zeroed by `0004CA90`.
+    - tid 4 writes floats to it every frame (`func_00FCD66C`, `00030748`).
+    - In the second battle, the motion loader writes the file to the same address:
+      **two owners of the same memory.**
+    - In the first battle, these addresses contained `battle.par`/`a130.par` data
+      (decompressor `func_00E5801C`).
+  - **Game heap:** malloc `0x10768`, free `0x107DC`, push `0x10614`, pop `0x1069C`,
+    under the lwmutex of the manager at `0x0151A230`.
+    There is a per-thread heap stack: `+0x1018` is the main thread ID, `+0x1020` is the slot count,
+    `+0x1028+8i` contains IDs, and stacks are at `+0x10A8 + i*0x1004`.
+    A thread outside the table uses the main stack.
+    - **`DS_HEAPSTACK=1`** (hook in `ps3_hle_call`, NID `sys_lwmutex_unlock`, `ppu_sysprx.cpp`):
+      logs every malloc/free in `DS_HEAPSTACK_LO..HI` with thread, slot, depth, heap, and caller.
+      Warns once per thread that falls back to the main stack.
+      The package uses `61A10000..61AB0000`.
+    - Result: everything in `61A10000..61AB0000` came from heap 5 (`0151A6E0`) on tid 1;
+      no thread fell back to the main stack.
+  - **`DS_HEAPMAP=1`** (`ppu_loader.cpp`): every 20 ms reads the table of 14 heaps (base/end and 5 subranges)
+    and prints changes with `OVERLAP` between heaps.
+    At boot, no overlap existed: heap 5 was `61731D00..63031D00` (25 MB) and contained the four crash targets.
+    Subheaps are nested (subheap 1 of heap 7 remains inside a heap-7 block).
+  - **`DS_ALLOCMAP=1`**: map of every live block in both game allocators.
+    - `tools/patch_allocmap.py <lift>/recompiled60` wraps private lift functions:
+      - heap alloc/free `71AA4`/`7216C`, `71BEC`;
+      - mspace memalign `FC32DC`, malloc `FC1494`, and free `FC0670`.
+      - Each wrapper reports to the engine through `ps3_hle_call(0xD5A1A11C)`. `--revert` removes the wrappers.
+    - Alerts: `OVERLAP` (new block overlaps live block, including both owners and call chain),
+      `OUTSIDE` (block outside its heap), and `UNKNOWN FREE`.
+    - On heapwatch failure, `ds_allocmap_dump` prints the current owner and history of the target.
+    - `DS_ALLOCMAP_WATCH` logs live events touching listed addresses.
+    - Boot + title: 0 alerts, 60 FPS. Measured in the package with new DLL/EXE and `*.bak-allocmap`,
+      with `DS_HEAPSTACK=0`.
+  - **Allocmap result: use-after-free confirmed.** No allocator alarms: heaps are healthy.
+    - During the adventure, tid 1 allocates a 0x10FF0 grade object
+      (`malloc 0x10768`, LR `000227FC`).
+    - It resides in member `+0x190` of an owner; the owner's destructor
+      (`func_00FCEAD8`, via free `0x1084C`) releases it midway through the adventure.
+    - `mt_task_thread` (tid 4) **continues updating the grade every frame**.
+      Call chain: `3F518 → 246D0 → 302B0 → 2D6A0 → 22BA4 → FCD66C`.
+    - In the second battle, the heap allocates that already-freed memory to a 0x1000 GMT.
+      tid 4 writes floats into its header, corrupting the size and causing NULL allocation.
+    - **The reason tid 4 does not release the object is not yet known.**
+      Windows may break synchronization that deregisters it, or Linux has the same UAF but does not hit it.
+    - `STALE` check (kind 7, before the bodies of the chain's five functions) warns if r3/r4/r5 point to
+      already-freed memory and prints r3 at each level (the entity). It did not trigger because the memory
+      had already been reused.
+    - `DANGLING` (on release, scan entities seen by tid 4 and recheck 1 second later) found the owner:
+      - It is a **`cloth_mesh`** (the `cloth_mesh.h` string is near vtable base `011D5480`).
+      - Its destructor (`31310`, delete; `31188`, base) removes the mesh from the task-manager list
+        (`func_00C70A64` embedded: vector at `M+0xFC`, count at `M+0x100`,
+        with `M = [[0x014EC864]+0x234]`). It then deletes the children (grade owner `FCEAD8`) and releases itself.
+      - `mt_task_thread` (`func_00C70D90`) traverses `M+0x904` and `M+0xFC` and calls `3F518(mesh)`
+        for every item. It continues calling the destroyed mesh: removal does not remove it from the list tid 4 traverses.
+    - `[cloth]` probe (kinds 8 and 9, at entry and exit of `31188`, `31310`, and `C70D90`) prints G, M,
+      and the mesh position in M and in every manager list traversed by tid 4.
+      At boot tid 4 traverses `61835300`, whose `+0xFC` vector is inside the object itself at `+0x104`.
+- In the same run, the second battle passed without crashing.
+  Allocator `0150BCA0` did not fail and ended with 21 MB live (9280 allocs, 3400 frees).
+  The crash depends on timing and memory state; heapwatch observation continues.
 
-### Em teste (2026-12-03): crash no início da primeira batalha
+### Under Test (2026-12-03): crash at the start of the first battle
 
-- **Determinístico, no Linux e no Windows:**
-  - ao carregar `battlestart.par`, o runner nativo chega ao CALL em `4029D090` do sub-chain `0150EAA0`, que
-    fica no bss (montado em tempo de execução);
-  - o sub-chain tem formato de job não verificado, então o runner devolve ao chain emulado no meio da volta;
-  - em seguida vêm escritas e chamadas nulas, e o jogo morre.
-  - As devoluções em JOB e JOBLIST se recuperam; esta, em CALL, não.
-- **Diagnóstico:** o log agora imprime os comandos do sub-chain recusado, com o formato de cada job.
-- **Teste:** `DS_NC_SUB_TRUST=1` roda o sub-chain nativo mesmo assim.
-  - Com ele a primeira batalha passou.
-  - Os formatos do sub-chain (`01241400:8:A:0:8001000:8` e `01241400:10:A:0:8001800:8`) foram para o
-    `nchain_shapes.txt` do pacote, e a opção saiu do `defaults.env`.
-- **Mas o crash de verdade é outro:** ele voltou no início da 2ª batalha, sem devolução nenhuma.
-  - A escrita nula sai de `func_00E8BD98`: o alocador do jogo (objeto em TOC-0x7640, método do vtable +0x10,
-    alinhamento 0x80) devolveu NULL, e o código usa o ponteiro sem testar.
-  - Ou seja, falta de memória num heap do jogo: provável vazamento, ou um pool que o port esgota.
-  - Instrumentação: `DS_HEAPWATCH=1` (`ppu_loader.cpp`, ligado no `defaults.env` do pacote do Windows).
-    - Embrulha os métodos alloc e free desse vtable, trocando as entradas no mapa de endereços; só as
-      chamadas indiretas contam.
-    - Loga a cada 10 s e em cada falha: por alocador, as chamadas, os blocos e bytes vivos, e os 12 call sites
-      que mais seguram memória.
-    - TOC-0x7640 (`0135A278`) aponta para `01508B90`, que guarda o alocador **atual**. O watch segue esse
-      ponteiro e embrulha cada classe nova que aparece ali; o método original é achado pelo `ctr`.
-    - No boot, o alocador atual vira `0150BCA0` (vtable `011D3E30`, alloc `00010ADC`, free `00010C4C`). É por
-      ele que passa a alocação do crash (lr `00E8BE04`).
-    - Falta o log de uma jogada até a 2ª batalha.
+- **Deterministic on Linux and Windows:**
+  - while loading `battlestart.par`, the native runner reaches `CALL` at `4029D090` in sub-chain `0150EAA0`,
+    located in runtime-populated BSS;
+  - the sub-chain contains unverified job formats, so the runner hands control back to the emulated chain
+    midway through the loop;
+  - this is followed by writes and NULL calls, and the game terminates.
+  - Handoffs in JOB and JOBLIST recover, but this handoff in CALL does not.
+- **Diagnostic:** the log now prints commands from the rejected sub-chain and the format of every job.
+- **Test:** `DS_NC_SUB_TRUST=1` runs the sub-chain natively anyway.
+  - The first battle passed.
+  - Sub-chain formats (`01241400:8:A:0:8001000:8` and `01241400:10:A:0:8001800:8`) were added to
+    package `nchain_shapes.txt`, and the option was removed from `defaults.env`.
+- **But the real crash is different:** it returned at the start of the second battle with no handoff.
+  - The NULL write comes from `func_00E8BD98`: the game allocator
+    (object at TOC-0x7640, vtable method +0x10, alignment 0x80) returned NULL, and the code used the pointer
+    without checking.
+  - This is memory exhaustion in a game heap: likely a leak or a pool exhausted by the port.
+  - Instrumentation: `DS_HEAPWATCH=1` (`ppu_loader.cpp`, enabled in the Windows package `defaults.env`).
+    - Wraps alloc/free methods of that vtable by replacing address-map entries; only indirect calls count.
+    - Every 10 seconds and on failure, logs allocator calls, live blocks and bytes, and the 12 call sites
+      retaining the most memory.
+    - TOC-0x7640 (`0135A278`) points to `01508B90`, which stores the **current** allocator.
+      The watch follows that pointer and wraps each new allocator class appearing there;
+      it finds the original method through `ctr`.
+    - At boot the current allocator becomes `0150BCA0`
+      (vtable `011D3E30`, alloc `00010ADC`, free `00010C4C`).
+      The crashing allocation passes through it (LR `00E8BE04`).
+    - A log of a complete run through the second battle is still needed.
 
-### Visto uma vez (2026-12-04): save novo preso depois de uma batalha
+### Seen Once (2026-12-04): new save stuck after a battle
 
-- O `USER01` foi gravado, mas o callback de arquivo do jogo, que deveria abrir o `sNN.png` do ícone, nunca voltou.
-  A tela ficou parada a 60 fps. Ao fechar: `save in flight: yes`.
-- As 5 gravações anteriores da sessão e as 20 da seguinte passaram. O save preso (L14) ficou sem `PARAM.SFO`,
-  então o jogo não o mostra.
-- Se acontecer de novo, aperte F2 antes de fechar para ver o estado das threads.
+- `USER01` was written, but the game file callback that should open the icon `sNN.png` never returned.
+  The screen remained at 60 FPS. On exit: `save in flight: yes`.
+- The 5 previous saves in the session and 20 in the next session passed.
+  The stuck save (L14) has no `PARAM.SFO`, so the game does not display it.
+- If it happens again, press F2 before closing to inspect thread state.
 
-### (histórico) Bug: o jogo trava no boot no Windows (não acontece no Linux nem no Wine)
+### Historical Bug: game hangs at boot on Windows (does not happen on Linux or Wine)
 
-- **Sintoma:** tela parada no carregamento inicial, e nem o F2 responde.
-- **O que o log mostra (`work/logs/last_run_err.txt`):**
-  - o executor nativo do job chain de SPU (`engine/runtime/spu/spu_jobrec.c`, seção "NATIVE JOB-CHAIN
-    RUNNER", `DS_NATIVE_CHAIN=1`) para em **221 voltas** e nunca mais roda nenhum job;
-  - `[nchain] 5 s: 221 guard passes, 0 jobs`, o mesmo número em todas as janelas seguintes;
-  - a thread principal fica esperando um job (`[blackbox] main thread waiting … on an SPU job`) e continua
-    chamando `cellSpursJobGuardNotify`.
-  - Logo na primeira volta já tinha travado uns 5 s e depois voltou.
-- **Já descartado:**
-  - condvar/mutex/sleep/prioridade do Windows (`engine/runtime/platform/ds_pthread_win.h` e
-    `win32_posix_min.c` estão corretos);
-  - park watch (`PS3_SPU_PARK_WATCH=0` agora está no `defaults.env`);
-  - exceção no log;
-  - tomada do chain na primeira notificação. No Windows, ela acontecia na primeira; no Linux e no Wine,
-    sempre na segunda. Forçada no Wine com `DS_NATIVE_CHAIN_FIRST=1`, não travou. Mesmo assim, o padrão
-    agora é assumir só na segunda.
-- **Diagnóstico novo (ainda sem resultado do Windows):** quando há voltas pedidas e nenhum job rodou numa
-  janela de 5 s, o log imprime:
-  - `[nchain] STALL: interpreter at <pc> (cmd …), <fase> for N s` (fases: guard wait, JTS wait, SYNC wait,
-    hand-back);
-  - os 48 primeiros comandos do programa do chain.
+- **Symptom:** the initial loading screen freezes and even F2 stops responding.
+- **Log findings (`work/logs/last_run_err.txt`):**
+  - the native SPU job-chain runner (`engine/runtime/spu/spu_jobrec.c`, section "NATIVE JOB-CHAIN RUNNER",
+    `DS_NATIVE_CHAIN=1`) stopped after **221 loops** and never ran another job;
+  - `[nchain] 5 s: 221 guard passes, 0 jobs` remained identical in every following window;
+  - the main thread waited for an SPU job (`[blackbox] main thread waiting … on an SPU job`) and repeatedly
+    called `cellSpursJobGuardNotify`;
+  - it even hung for about 5 seconds during the first loop and then recovered.
+- **Already ruled out:**
+  - Windows condvar/mutex/sleep/priority (`engine/runtime/platform/ds_pthread_win.h` and
+    `win32_posix_min.c` are correct);
+  - park watch (`PS3_SPU_PARK_WATCH=0` is now in `defaults.env`);
+  - exceptions in the log;
+  - taking the chain on the first notification. It happened on the first notification on Windows,
+    always on the second on Linux/Wine. Forced in Wine with `DS_NATIVE_CHAIN_FIRST=1`, it did not hang.
+    The default now assumes only the second notification.
+- **New diagnostic (still no Windows result):** if loops are requested but no job runs for 5 seconds,
+  the log prints:
+  - `[nchain] STALL: interpreter at <pc> (cmd …), <phase> for N s`
+    (phases: guard wait, JTS wait, SYNC wait, hand-back);
+  - the first 48 commands of the chain program.
 
-  Isso diz em que comando o interpretador ficou preso. É o próximo passo.
-- **Contorno, se precisar jogar enquanto isso:** `DS_NATIVE_CHAIN=0` (chain emulado, mais lento). O launcher
-  aplica o `defaults.env` por cima do ambiente, então mude no próprio `engine/defaults.env` do pacote.
+  This identifies the command where the interpreter was stuck. It is the next debugging step.
+- **Workaround when play is needed:** `DS_NATIVE_CHAIN=0` (emulated chain, slower).
+  The launcher overlays `defaults.env` on the environment, so edit `engine/defaults.env` in the package.
 
-### Feito, mas não testado
+### Implemented but Not Tested
 
-- **Seed de shaders:**
-  - `vk_sc_seed_import` e as receitas do seed em `vk_pipe_async.inc`, portados do engine do Kenzan;
-  - os dois scripts de empacotamento copiam `work/shader_seed`;
-  - o launcher já passa `PS3RECOMP_VK_SHADER_SEED=<modules>/shader_seed`.
-  - Compila no Linux; ainda não rodou.
-  - As chaves `.spv` incluem a impressão digital do glslang: se o glslang do Windows for outro, os `.spv`
-    não acertam, mas as receitas de pipeline continuam valendo.
-  - Para conferir: `PS3RECOMP_VK_SHADER_CACHE_STATS=1` e as linhas `shader cache: seed …` /
-    `pipelines: seed recipes …` no log.
+- **Shader seed:**
+  - `vk_sc_seed_import` and seed recipes in `vk_pipe_async.inc`, ported from the Kenzan engine;
+  - both packaging scripts copy `work/shader_seed`;
+  - the launcher passes `PS3RECOMP_VK_SHADER_SEED=<modules>/shader_seed`;
+  - it builds on Linux but has not yet been run;
+  - `.spv` keys include the glslang fingerprint. If Windows uses another glslang, `.spv` files will not match,
+    but pipeline recipes remain valid;
+  - to verify: `PS3RECOMP_VK_SHADER_CACHE_STATS=1` and log lines
+    `shader cache: seed …` / `pipelines: seed recipes …`.
 
-### Lançamento (quando estiver estável)
+### Release (Once Stable)
 
-- **Preparação (2026-12-04):**
-  - As pastas do jogador deixaram de ser as do Kenzan (`kenzan-port`) e viraram `deadsouls-port`: dados no Linux
-    (`layout.rs`; um `kenzan-port` com o BLUS30826 é movido uma vez, `migrate_data`), configurações do menu
-    (`vk_overlay.cpp`, `config.rs`, `run.sh`), mods (`ppu_fs_mods.h`), atalho do Linux (`shortcut.rs`) e cache
-    spirv. Backups `*.bak-rename`. No Windows, o `settings.ini` dele foi copiado à mão para `%APPDATA%\deadsouls-port`.
-  - Textos "inFAMOUS 2 port" visíveis ao jogador trocados (caixa de erro do módulo, cabeçalho dos ini); "Project
-    page" do F2 aponta para este repositório.
-  - Licenças de terceiros em `packaging/licenses/` (os três scripts copiam para `licenses/`).
-  - README: tirado o aviso do travamento no Windows; pastas novas; explica que o pacote leva o `EBOOT_60.elf` e o
-    seed de shaders (decisão dele: manter e avisar).
-  - Launcher: `--remap-path-prefix` nos scripts, para o `C:\Users\<nome>` não ir para o exe.
-  - **O `package` do `build_windows.ps1` usa `$Build\build-engine` e `$Build\m60`; neste PC os builds bons são
-    `work\win\build-engine16` e `D:\DeadSouls\build\m60jw`.** O pacote de lançamento foi montado à mão em
-    `D:\DeadSouls\release\DeadSouls-Windows` (445 MB, sem jogo, saves, logs ou backups).
+- **Preparation (2026-12-04):**
+  - Player directories changed from Kenzan's `kenzan-port` to `deadsouls-port`.
+    On Linux (`layout.rs`; a one-time migration of `kenzan-port` containing BLUS30826 via `migrate_data`),
+    menu settings (`vk_overlay.cpp`, `config.rs`, `run.sh`), mods (`ppu_fs_mods.h`),
+    Linux shortcut (`shortcut.rs`), and SPIR-V cache use the new directory.
+    Backups use `*.bak-rename`.
+    On Windows, `settings.ini` was copied manually to `%APPDATA%\deadsouls-port`.
+  - Visible "inFAMOUS 2 port" text was replaced (module error box and INI headers).
+    F2 "Project page" now points to this repository.
+  - Third-party licenses are in `packaging/licenses/`; all three scripts copy them to `licenses/`.
+  - README: removed the Windows hang warning; documented new directories and explained that the package contains
+    `EBOOT_60.elf` and the shader seed (owner decision: retain and disclose).
+  - Launcher: `--remap-path-prefix` in scripts prevents `C:\Users\<name>` from entering the executable.
+  - **The `package` stage of `build_windows.ps1` uses `$Build\build-engine` and `$Build\m60`;
+    on this PC the known-good builds are `work\win\build-engine16` and `D:\DeadSouls\build\m60jw`.**
+    The release package was assembled manually at `D:\DeadSouls\release\DeadSouls-Windows`
+    (445 MB, no game, saves, logs, or backups).
 
-- Repositório: `IvanBarbosaFilho/Yakuza-Dead-Souls-Recomp`, hoje **privado**. O verificador de atualização
-  do launcher usa a API pública do GitHub, então o repositório (ou um de releases) precisa ser público no
-  lançamento. Tag `v0.1.0`.
-- Assets: `DeadSouls-x86_64.AppImage` e `DeadSouls-Windows.zip`, os nomes que o `launcher/src/update.rs` procura.
-- O `README.md` ainda é o do Kenzan e precisa ser reescrito para o Dead Souls.
-- Saves do pacote: `<pasta do launcher>\work\gamedata\dev_hdd0\home\00000001\savedata`.
+- Repository: `dodookmung/Yakuza-Dead-Souls-Recomp`, currently **public**.
+  The launcher update checker uses the public GitHub API, so the repository or a release repository must be
+  public before release. Tag: `v0.1.0`.
+- Assets: `DeadSouls-x86_64.AppImage` and `DeadSouls-Windows.zip`,
+  the names expected by `launcher/src/update.rs`.
+- `README.md` is still the Kenzan README and must be rewritten for Dead Souls.
+- Package saves:
+  `<launcher directory>\work\gamedata\dev_hdd0\home\00000001\savedata`.

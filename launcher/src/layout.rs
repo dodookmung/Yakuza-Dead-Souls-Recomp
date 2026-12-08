@@ -242,7 +242,7 @@ impl Layout {
             ("PS3_LOOSE_MODS_DIR", p(&self.mods())),
             // the in-game menu's About / Update / Display pages (engine vk_overlay_menu.inc)
             ("PS3_PORT_NAME", "Yakuza: Dead Souls PC port".into()),
-            ("PS3_PORT_BY", "by IvanBarbosaFilho".into()),
+            ("PS3_PORT_BY", "by dodookmung".into()),
             ("PS3_PORT_URL", "https://github.com/IvanBarbosaFilho/Yakuza-Dead-Souls-Recomp".into()),
             ("PS3_PORT_VERSION", format!("v{}", env!("CARGO_PKG_VERSION"))),
             ("PS3_UPDATE_BY", "launcher".into()),
