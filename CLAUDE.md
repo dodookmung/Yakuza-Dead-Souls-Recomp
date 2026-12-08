@@ -2,7 +2,7 @@
 
 **Yakuza: Dead Souls (BLUS30826 v01.00, US version only)** is being ported to Linux and Windows using the ps3recomp engine.
 This engine is inherited from the Kenzan port, so names such as `KenzanRecomp`, `kenzan`, and `KZ_*` are retained.
-Always respond in **English**.
+Think in **English**, but always respond to the user in **Korean**.
 
 ## Project Owner Rules
 
